@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>經典扭蛋機</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+
+        @keyframes fade-in { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+        .animate-fade-in { animation: fade-in 0.3s ease-out forwards; }
+        @keyframes bounce-slow { 0%, 100% { transform: translateY(-5%); } 50% { transform: translateY(0); } }
+        .animate-bounce-slow { animation: bounce-slow 2s infinite; }
+        @keyframes glint { 0% { transform: translateX(-200%) rotate(-45deg); opacity: 0; } 5% { opacity: 0.8; } 20% { transform: translateX(300%) rotate(-45deg); opacity: 0; } 100% { transform: translateX(300%) rotate(-45deg); opacity: 0; } }
+        .animate-glint { animation: glint 3s infinite linear; }
+        @keyframes shake { 0%, 100% { transform: translate(0, 0); } 10% { transform: translate(-2px, -2px); } 20% { transform: translate(2px, 2px); } 30% { transform: translate(-2px, 2px); } 40% { transform: translate(2px, -2px); } 50% { transform: translate(-1px, -2px); } 60% { transform: translate(2px, 1px); } 70% { transform: translate(-2px, 1px); } 80% { transform: translate(1px, -1px); } 90% { transform: translate(-1px, 2px); } }
+        .animate-shake-machine { animation: shake 0.1s infinite; }
+        
+        @keyframes coin-slide-in {
+            0% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+            50% { opacity: 1; transform: translateY(-80px) scale(0.8) rotate(90deg); }
+            100% { opacity: 0; transform: translateY(-135px) scale(0.05, 0.5) rotate(180deg); }
+        }
+        .coin-running-animation { animation: coin-slide-in 0.8s ease-in forwards; }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-800 flex items-center justify-center p-4 font-sans select-none">
+
+    <!-- 機台本體容器 -->
+    <div id="machine-container" class="relative w-full max-w-md bg-red-600 rounded-[40px] p-4 shadow-[0_10px_30px_rgba(0,0,0,0.5)] border-4 border-red-700 overflow-hidden mt-4 mb-4">
+        
+        <!-- 頂部標題 -->
+        <div class="bg-yellow-400 rounded-t-3xl rounded-b-lg p-3 mb-4 text-center shadow-md border-b-4 border-yellow-500 relative">
+          <h1 class="text-red-700 font-bold text-2xl tracking-wide" 
+            style="text-shadow: 1px 1px 0px rgba(255,255,255,0.5);">
+            Elfowl's Gachapon
+          </h1>
+        </div>
+
+        <!-- 扭蛋展示窗 -->
+        <div class="bg-white/90 rounded-3xl h-64 relative mb-4 shadow-inner border-4 border-red-300 overflow-hidden backdrop-blur-sm">
+           <div class="absolute inset-0 bg-gradient-to-tr from-blue-100/30 to-transparent z-10 pointer-events-none"></div>
+           <div class="absolute top-4 right-4 w-16 h-64 bg-white/20 -rotate-45 transform z-10 pointer-events-none blur-md"></div>
+           <div class="absolute top-0 left-0 w-20 h-[200%] bg-white/40 -rotate-45 transform origin-top-left pointer-events-none blur-sm z-20 animate-glint"></div>
+           
+           <!-- 渲染不規則排列的背景球容器 -->
+           <div id="decorative-balls-container" class="absolute inset-0 p-2" style="perspective: 300px;">
+           </div>
+        </div>
+
+        <!-- 中控台區域 -->
+        <div class="bg-white rounded-3xl p-4 shadow-lg flex flex-col items-center relative z-20">
+            
+          <!-- 投幣孔 -->
+          <div class="relative mb-2 flex flex-col items-center">
+            <div class="w-16 h-20 bg-gradient-to-b from-gray-300 to-gray-100 rounded-lg border-2 border-gray-400 shadow-[inset_0_2px_4px_rgba(255,255,255,0.8),0_4px_6px_rgba(0,0,0,0.2)] flex items-center justify-center relative z-10">
+                <div class="w-3 h-12 bg-gray-900 rounded-full shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] border border-gray-600"></div>
+                <div class="absolute top-2 left-2 w-2 h-2 bg-gray-400 rounded-full shadow-inner"></div>
+                <div class="absolute top-2 right-2 w-2 h-2 bg-gray-400 rounded-full shadow-inner"></div>
+                <div class="absolute bottom-2 left-2 w-2 h-2 bg-gray-400 rounded-full shadow-inner"></div>
+                <div class="absolute bottom-2 right-2 w-2 h-2 bg-gray-400 rounded-full shadow-inner"></div>
+            </div>
+            <div class="text-[10px] text-gray-400 font-bold mt-1 tracking-wider">COIN SLOT</div>
+          </div>
+
+          <!-- 投幣區域 -->
+          <div class="flex flex-col items-center mb-6 relative h-24 w-full justify-center">
+            
+            <!-- 3D 金幣按鈕 -->
+            <button 
+                id="coin-button"
+                class="absolute z-30 w-16 h-16 rounded-full flex items-center justify-center text-xl font-bold transition-all duration-800 ease-in-out bg-yellow-400 text-yellow-700 border-4 border-yellow-300 shadow-[inset_-2px_-2px_6px_rgba(0,0,0,0.1),inset_2px_2px_6px_rgba(255,255,255,0.6),0_6px_0_#b45309,0_12px_10px_rgba(0,0,0,0.3)] active:shadow-[inset_-2px_-2px_6px_rgba(0,0,0,0.1),inset_2px_2px_6px_rgba(255,255,255,0.6),0_2px_0_#b45309,0_6px_4px_rgba(0,0,0,0.3)] active:translate-y-1 hover:scale-105"
+            >
+                <div class="border-2 border-yellow-600/30 rounded-full w-12 h-12 flex items-center justify-center shadow-inner">
+                    <span class="drop-shadow-sm">50</span>
+                </div>
+            </button>
+
+            <!-- 提示手指 -->
+            <div id="coin-hint" class="absolute -bottom-2 left-1/2 transform -translate-x-1/2 animate-bounce text-gray-400 text-xs pointer-events-none">
+                 👆
+            </div>
+
+            <!-- 狀態文字 -->
+            <div id="coin-status" class="absolute bottom-0 w-full text-center transform translate-y-6 text-gray-400 font-medium text-xs">
+                請投幣
+            </div>
+          </div>
+
+          <!-- 轉盤手把 -->
+          <div class="relative w-full flex justify-center items-center h-32 bg-gray-100 rounded-xl shadow-[inset_0_2px_4px_rgba(0,0,0,0.1),inset_0_-2px_4px_rgba(255,255,255,0.8)] mb-4 mt-4">
+             <div class="w-28 h-28 rounded-full bg-gray-200 border-4 border-gray-300 shadow-inner flex items-center justify-center">
+                <button
+                  id="spin-handle"
+                  class="w-24 h-12 bg-gray-300 rounded-lg border-b-8 border-r-4 border-gray-400 shadow-xl flex items-center justify-center transition-transform duration-[1000ms] ease-in-out rotate-[-45deg] cursor-not-allowed opacity-80"
+                  style="transform-origin: center;"
+                >
+                  <div class="w-20 h-2 bg-gray-400/50 rounded-full"></div>
+                </button>
+             </div>
+          </div>
+
+          <!-- 出口處 -->
+          <div class="w-full h-32 bg-gray-900 rounded-b-xl rounded-t-md flex items-center justify-center pb-4 relative overflow-hidden shadow-inner group">
+             <span id="exit-text" class="text-gray-600 text-sm font-bold tracking-widest opacity-50 absolute bottom-2 select-none">
+                PUSH
+             </span>
+             
+             <div class="absolute top-0 w-full h-4 bg-gradient-to-b from-gray-800 to-transparent opacity-50"></div>
+
+             <!-- 掉落中的動畫球體 (動態顯示) -->
+             <div id="dropping-capsule" class="absolute -top-20 left-1/2 transform -translate-x-1/2 w-16 h-16 rounded-full transition-all duration-500 border-4 shadow-lg opacity-0"
+                  style="animation-duration: 0.6s; top: 40px;"></div>
+
+             <!-- 已掉落，等待領取的球體 (動態顯示) -->
+             <div 
+                 id="ready-capsule"
+                 class="absolute w-16 h-16 rounded-full border-4 shadow-lg cursor-pointer hover:scale-110 transition-transform opacity-0"
+             >
+                 <div class="absolute -right-8 top-1/2 transform -translate-y-1/2 text-white animate-pulse text-xl">👈</div>
+             </div>
+          </div>
+
+        </div>
+      </div>
+
+    <!-- 獲獎 Modal (初始隱藏) -->
+    <div id="prize-modal" class="fixed inset-0 bg-black/60 items-center justify-center z-50 backdrop-blur-sm p-4 hidden">
+        <div class="bg-white rounded-3xl p-8 w-full max-w-sm flex flex-col items-center text-center shadow-2xl border-4 border-white/50 relative overflow-hidden"
+             id="modal-content">
+            
+            <h2 id="modal-title" class="text-xl font-bold text-gray-600 mb-2 animate-pulse">正在打開...</h2>
+            
+            <!-- 扭蛋互動區域 -->
+            <div class="relative w-48 h-48 mb-6 flex items-center justify-center group">
+              
+              <!-- 獎品內容 -->
+              <div id="prize-icon-display" class="absolute inset-0 flex items-center justify-center transition-all duration-500 transform scale-0 opacity-0">
+                 <!-- 核心修正: text-[5.6rem] (放大後的 emoji 尺寸) -->
+                 <div class="flex items-center justify-center space-x-2 animate-bounce-slow text-[5.6rem]">
+                    <!-- Prize Icon will be inserted here by JavaScript -->
+                 </div>
+              </div>
+
+              <!-- 左半球 (動態顏色與旋轉) -->
+              <div id="capsule-left" class="absolute w-24 h-48 left-0 top-0 rounded-l-full shadow-lg border-r border-black/10 transition-all duration-700 ease-out transform origin-bottom-left rotate-0 translate-x-0">
+                 <div class="absolute top-4 left-4 w-4 h-8 bg-white/30 rounded-full rotate-12"></div>
+              </div>
+
+              <!-- 右半球 (動態顏色與旋轉) -->
+              <div id="capsule-right" class="absolute w-24 h-48 right-0 top-0 rounded-r-full shadow-lg border-l border-black/10 transition-all duration-700 ease-out transform origin-bottom-right rotate-0 translate-x-0">
+                 <div class="absolute bottom-4 right-4 w-4 h-8 bg-black/10 rounded-full rotate-12"></div>
+              </div>
+
+            </div>
+
+            <div id="prize-details" class="transition-all duration-500 w-full opacity-0 translate-y-4">
+              <h3 id="prize-name" class="text-6xl font-bold mb-8 text-gray-800">
+                <!-- Prize Name will be inserted here -->
+              </h3>
+              
+              <button 
+                id="close-modal-button"
+                class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-12 rounded-full shadow-lg transform hover:scale-105 transition-all border-b-4 border-red-700 active:border-b-0 active:translate-y-1"
+              >
+                太棒了!
+              </button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // =================================================================
+        // 1. 全域變數和設定
+        // =================================================================
+        
+        let APP_STATE = {
+            hasCoin: false, isSpinning: false, isShaking: false, isDropping: false,
+            prizeReadyToPick: false, showModal: false, currentPrize: null,
+            currentCapsuleColor: null, modalStep: 'closed', isCoinAnimating: false,
+            shakeSound: null,
+        };
+        
+        const FIXED_PRIZE_CONFIG = [
+            { id: 'p1', name: '1片洋芋片', weight: 45, icon: '🥔' }, 
+            { id: 'p2', name: '2片洋芋片', weight: 30, icon: '🥔🥔' }, 
+            { id: 'p3', name: '3片洋芋片', weight: 10, icon: '🥔🥔🥔' }, 
+            { id: 'p4', name: '再玩一次', weight: 5, icon: '🔄' }, 
+            { id: 'p5', name: '沒有中獎', weight: 10, icon: '😔' }, 
+        ];
+        
+        const NO_PRIZE_NAME = '沒有中獎';
+        const PLAY_AGAIN_NAME = '再玩一次';
+
+        const CAPSULE_COLORS = [
+          { bg: 'bg-red-500', border: 'border-red-600' },
+          { bg: 'bg-blue-500', border: 'border-blue-600' },
+          { bg: 'bg-green-500', border: 'border-green-600' },
+          { bg: 'bg-purple-500', border: 'border-purple-600' },
+          { bg: 'bg-pink-500', border: 'border-pink-600' },
+          { bg: 'bg-yellow-400', border: 'border-yellow-600' },
+          { bg: 'bg-orange-500', border: 'border-orange-600' },
+          { bg: 'bg-teal-500', border: 'border-teal-600' },
+          { bg: 'bg-indigo-500', border: 'border-indigo-600' },
+        ];
+        
+        const COIN_SOUND_URL = 'https://taira-komori.net/sound_os2/game01/coin04.mp3';
+        const SPIN_SOUND_URL = 'https://taira-komori.net/sound_os2/anime01/poka.mp3';
+        const SHAKE_SOUND_URL = 'https://taira-komori.net/sound_os2/sample_noise/bg_white_noise1.mp3';
+        const OPEN_SOUND_URL = 'https://taira-komori.net/sound_os2/game01/select07.mp3'; 
+        const DROP_SOUND_URL = 'https://taira-komori.net/sound_os2/game01/sh_pickup02.mp3'; 
+
+        const alertMessage = (message, type = 'info') => {
+            console.log(`[Message - ${type.toUpperCase()}]: ${message}`);
+            const statusDiv = document.getElementById('coin-status');
+            const originalText = statusDiv.textContent;
+            const originalClass = statusDiv.className;
+
+            statusDiv.textContent = message;
+            
+            let colorClass = 'text-gray-400';
+            if (type === 'success') colorClass = 'text-green-500';
+            if (type === 'error') colorClass = 'text-red-500';
+            
+            statusDiv.className = `absolute bottom-0 w-full text-center transform translate-y-6 font-bold text-sm block ${colorClass} animate-fade-in`;
+
+            setTimeout(() => {
+                statusDiv.textContent = originalText;
+                statusDiv.className = originalClass;
+            }, 3000);
+        };
+        
+        // =================================================================
+        // 2. 核心遊戲邏輯
+        // =================================================================
+        
+        const drawPrize = () => {
+          const prizes = FIXED_PRIZE_CONFIG;
+          const totalWeight = prizes.reduce((sum, prize) => sum + (parseInt(prize.weight) || 0), 0);
+          if (totalWeight <= 0) return prizes[0];
+
+          const random = Math.random() * totalWeight;
+          let cumulativeWeight = 0;
+          
+          for (const prize of prizes) {
+            cumulativeWeight += (parseInt(prize.weight) || 0);
+            if (random < cumulativeWeight) {
+              return prize;
+            }
+          }
+          return prizes[prizes.length - 1];
+        };
+
+        // 輔助函數：獲取獎品圖示的 HTML 內容 (已修改為手動循環拼接，更穩定)
+        const getPrizeIconHtml = (prize) => {
+            if (!prize || !prize.icon) {
+                return '<span>❓</span>';
+            }
+            
+            const emojis = [...prize.icon];
+            let html = '';
+            for (const emoji of emojis) {
+                // 確保每個 span 都正確開合
+                html += `<span>${emoji}</span>`;
+            }
+            return html;
+        };
+        
+        const playSound = (url, volume = 1.0, loop = false) => {
+            try {
+                const sound = new Audio(url);
+                sound.volume = volume;
+                sound.loop = loop;
+                sound.play().catch(e => console.error("Error playing sound:", e));
+                return sound;
+            } catch (e) {
+                console.error("Failed to initialize Audio:", e);
+                return null;
+            }
+        };
+
+        const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+        // =================================================================
+        // 3. 裝飾球體生成
+        // =================================================================
+        
+        let decorativeBalls = []; 
+
+        const generateDecorativeBalls = () => {
+            const balls = [];
+            const colors = [
+              'bg-red-500', 'bg-blue-500', 'bg-green-500', 'bg-yellow-400', 
+              'bg-purple-500', 'bg-pink-500', 'bg-orange-500', 'bg-teal-400', 
+              'bg-indigo-500', 'bg-rose-500', 'bg-cyan-500', 'bg-lime-500'
+            ];
+            
+            const TARGET_BALLS = 100; 
+            
+            for (let i = 0; i < TARGET_BALLS; i++) {
+                const topBase = 15 + Math.random() * 85; 
+                const leftBase = Math.random() * 90; 
+                
+                const randomX = (Math.random() - 0.5) * 30; 
+                const randomY = (Math.random() - 0.5) * 30; 
+                const rotate = Math.random() * 360; 
+                
+                balls.push({
+                    id: i,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    topValue: topBase,
+                    transform: `translate(${randomX}px, ${randomY}px) rotate(${rotate}deg)`,
+                    top: `${topBase}%`,
+                    left: `${leftBase}%`,
+                });
+            }
+
+            const sortedBalls = balls.sort((a, b) => b.topValue - a.topValue);
+
+            decorativeBalls = sortedBalls.map((ball, index) => {
+                const zIndex = TARGET_BALLS + 1 - index;
+                const scaleFactor = 1.0 - (index / TARGET_BALLS) * 0.2; 
+                
+                return {
+                    ...ball,
+                    style: `
+                        top: ${ball.top}; 
+                        left: ${ball.left}; 
+                        transform: ${ball.transform} scale(${scaleFactor}); 
+                        z-index: ${zIndex};
+                    `
+                };
+            });
+        };
+
+        const renderDecorativeBalls = () => {
+            const container = document.getElementById('decorative-balls-container');
+            const isShakingClass = APP_STATE.isShaking ? 'animate-shake-machine' : ''; 
+            
+            container.className = `absolute inset-0 p-2 ${isShakingClass}`;
+            container.innerHTML = decorativeBalls.map(ball => `
+                <div 
+                    class="absolute w-10 h-10 rounded-full ${ball.color} shadow-md border border-white/20 overflow-hidden transition-transform duration-100"
+                    style="${ball.style}"
+                >
+                    <div class="absolute top-2 left-2 w-3 h-3 bg-white/60 rounded-full blur-[1px]"></div>
+                    <div class="absolute bottom-0 right-0 w-full h-full bg-black/10 rounded-full transform scale-90 translate-y-1 translate-x-1"></div>
+                </div>
+            `).join('');
+        };
+
+        // =================================================================
+        // 4. 狀態更新 (核心 UI 渲染)
+        // =================================================================
+
+        const updateUI = () => {
+            const machineContainer = document.getElementById('machine-container');
+            const coinButton = document.getElementById('coin-button');
+            const coinHint = document.getElementById('coin-hint');
+            const coinStatus = document.getElementById('coin-status');
+            const spinHandle = document.getElementById('spin-handle');
+            const droppingCapsule = document.getElementById('dropping-capsule');
+            const readyCapsule = document.getElementById('ready-capsule');
+            const exitText = document.getElementById('exit-text');
+            const prizeModal = document.getElementById('prize-modal');
+            const modalContent = document.getElementById('modal-content');
+            const prizeIconDisplay = document.getElementById('prize-icon-display');
+            const capsuleLeft = document.getElementById('capsule-left');
+            const capsuleRight = document.getElementById('capsule-right');
+            const prizeDetails = document.getElementById('prize-details');
+            const prizeName = document.getElementById('prize-name');
+            const closeModalButton = document.getElementById('close-modal-button');
+            const modalTitle = document.getElementById('modal-title');
+            
+            const isBusy = APP_STATE.isSpinning || APP_STATE.isCoinAnimating || APP_STATE.isShaking || APP_STATE.isDropping || APP_STATE.prizeReadyToPick;
+
+            machineContainer.classList.toggle('animate-shake-machine', APP_STATE.isShaking);
+            renderDecorativeBalls();
+
+            coinButton.disabled = isBusy || APP_STATE.hasCoin;
+            coinButton.classList.toggle('cursor-not-allowed', coinButton.disabled);
+
+            if (APP_STATE.isCoinAnimating) {
+                coinButton.classList.add('coin-running-animation');
+                coinButton.classList.remove('opacity-0'); 
+            } else {
+                coinButton.classList.remove('coin-running-animation');
+                if (APP_STATE.hasCoin) {
+                    coinButton.classList.add('opacity-0');
+                } else {
+                    coinButton.classList.remove('opacity-0');
+                }
+            }
+            
+            coinHint.classList.toggle('hidden', APP_STATE.hasCoin || isBusy);
+
+            if (APP_STATE.hasCoin) {
+                coinStatus.className = 'absolute bottom-0 w-full text-center transform translate-y-6 text-green-600 font-bold text-sm animate-pulse block';
+                coinStatus.textContent = '已投幣';
+            } else {
+                coinStatus.className = 'absolute bottom-0 w-full text-center transform translate-y-6 text-gray-400 font-medium text-xs';
+                coinStatus.textContent = '請投幣';
+            }
+            if (APP_STATE.isCoinAnimating) {
+                coinStatus.textContent = '';
+                coinStatus.className = 'absolute bottom-0 w-full text-center transform translate-y-6 text-gray-400 font-medium text-xs';
+            }
+
+            spinHandle.disabled = !APP_STATE.hasCoin || isBusy;
+            spinHandle.classList.toggle('cursor-pointer', !spinHandle.disabled);
+            spinHandle.classList.toggle('cursor-not-allowed', spinHandle.disabled);
+            spinHandle.classList.toggle('opacity-80', spinHandle.disabled);
+            
+            spinHandle.classList.toggle('rotate-[360deg]', APP_STATE.isSpinning);
+            spinHandle.classList.toggle('rotate-[-45deg]', !APP_STATE.isSpinning);
+            
+            exitText.textContent = APP_STATE.prizeReadyToPick ? "點擊領取 (TAP)" : "PUSH";
+            
+            droppingCapsule.classList.toggle('opacity-100', APP_STATE.isDropping);
+            droppingCapsule.classList.toggle('opacity-0', !APP_STATE.isDropping);
+            droppingCapsule.classList.remove(...CAPSULE_COLORS.flatMap(c => [c.bg, c.border]));
+            if (APP_STATE.isDropping) {
+                droppingCapsule.classList.add(APP_STATE.currentCapsuleColor.bg, APP_STATE.currentCapsuleColor.border, 'animate-bounce');
+            } else {
+                droppingCapsule.classList.remove('animate-bounce');
+            }
+
+            readyCapsule.classList.toggle('opacity-100', APP_STATE.prizeReadyToPick);
+            readyCapsule.classList.toggle('opacity-0', !APP_STATE.prizeReadyToPick);
+            readyCapsule.classList.toggle('animate-bounce-slow', APP_STATE.prizeReadyToPick);
+            readyCapsule.classList.remove(...CAPSULE_COLORS.flatMap(c => [c.bg, c.border]));
+            if (APP_STATE.prizeReadyToPick) {
+                readyCapsule.classList.add(APP_STATE.currentCapsuleColor.bg, APP_STATE.currentCapsuleColor.border);
+            }
+
+            prizeModal.classList.toggle('hidden', !APP_STATE.showModal);
+            prizeModal.style.display = APP_STATE.showModal ? 'flex' : 'none';
+            if (APP_STATE.showModal) {
+                modalContent.classList.add('animate-fade-in'); 
+            } else {
+                modalContent.classList.remove('animate-fade-in'); 
+            }
+            
+            const prizeDisplayInnerDiv = prizeIconDisplay.querySelector('div');
+
+            if (APP_STATE.modalStep === 'closed') {
+                modalTitle.textContent = '正在打開...';
+                modalTitle.className = 'text-xl font-bold text-gray-600 mb-2 animate-pulse';
+                
+                if (APP_STATE.currentPrize) {
+                    prizeDisplayInnerDiv.innerHTML = getPrizeIconHtml(APP_STATE.currentPrize);
+                }
+
+                prizeIconDisplay.classList.remove('scale-100', 'opacity-100');
+                prizeIconDisplay.classList.add('scale-0', 'opacity-0');
+                
+                capsuleLeft.classList.remove('-rotate-45', '-translate-x-8', 'opacity-0');
+                capsuleLeft.classList.add('rotate-0', 'translate-x-0', 'opacity-100');
+                capsuleRight.classList.remove('rotate-45', 'translate-x-8', 'opacity-0');
+                capsuleRight.classList.add('rotate-0', 'translate-x-0', 'opacity-100');
+                
+                prizeDetails.classList.remove('opacity-100', 'translate-y-0');
+                prizeDetails.classList.add('opacity-0', 'translate-y-4');
+                
+                capsuleLeft.classList.remove(...CAPSULE_COLORS.flatMap(c => [c.bg, c.border]));
+                capsuleRight.classList.remove(...CAPSULE_COLORS.flatMap(c => [c.bg, c.border]));
+                if (APP_STATE.currentCapsuleColor) {
+                    capsuleLeft.classList.add(APP_STATE.currentCapsuleColor.bg);
+                    capsuleRight.classList.add(APP_STATE.currentCapsuleColor.bg);
+                }
+            } 
+            
+            else if (APP_STATE.modalStep === 'opening') {
+                modalTitle.textContent = '正在打開...';
+                modalTitle.className = 'text-xl font-bold text-gray-600 mb-2 animate-pulse';
+                
+                capsuleLeft.classList.add('-rotate-45', '-translate-x-8', 'opacity-0');
+                capsuleLeft.classList.remove('rotate-0', 'translate-x-0', 'opacity-100');
+                capsuleRight.classList.add('rotate-45', 'translate-x-8', 'opacity-0');
+                capsuleRight.classList.remove('rotate-0', 'translate-x-0', 'opacity-100');
+                
+            } 
+            
+            else if (APP_STATE.modalStep === 'revealed') {
+                modalTitle.textContent = '你得到了...';
+                modalTitle.className = 'text-2xl font-bold text-gray-800 mb-6';
+                
+                prizeIconDisplay.classList.remove('scale-0', 'opacity-0');
+                prizeIconDisplay.classList.add('scale-100', 'opacity-100');
+                
+                prizeDetails.classList.add('opacity-100', 'translate-y-0');
+                prizeDetails.classList.remove('opacity-0', 'translate-y-4');
+                prizeName.textContent = APP_STATE.currentPrize.name;
+
+                // --- 根據獎品名稱設定按鈕文字 ---
+                if (APP_STATE.currentPrize.name === PLAY_AGAIN_NAME) {
+                    closeModalButton.textContent = '再試一次';
+                } else if (APP_STATE.currentPrize.name === NO_PRIZE_NAME) {
+                    closeModalButton.textContent = '下次再來';
+                } else {
+                    closeModalButton.textContent = '太棒了!';
+                }
+            }
+        };
+
+
+        // =================================================================
+        // 5. 點擊事件處理
+        // =================================================================
+
+        const insertCoin = async () => {
+            const isBusy = APP_STATE.isSpinning || APP_STATE.isCoinAnimating || APP_STATE.isShaking || APP_STATE.isDropping || APP_STATE.prizeReadyToPick;
+            if (APP_STATE.hasCoin || isBusy) return;
+
+            playSound(COIN_SOUND_URL, 0.5);
+            
+            APP_STATE.isCoinAnimating = true;
+            updateUI(); 
+
+            await delay(800);
+
+            APP_STATE.hasCoin = true;
+            APP_STATE.isCoinAnimating = false;
+            updateUI();
+        };
+
+        const handleSpin = async () => {
+            const isBusy = APP_STATE.isSpinning || APP_STATE.isCoinAnimating || APP_STATE.isShaking || APP_STATE.isDropping || APP_STATE.prizeReadyToPick;
+            if (!APP_STATE.hasCoin || isBusy) return;
+
+            // 1. 決定獎品與扭蛋顏色
+            APP_STATE.currentPrize = drawPrize();
+            const randomIndex = Math.floor(Math.random() * CAPSULE_COLORS.length);
+            APP_STATE.currentCapsuleColor = CAPSULE_COLORS[randomIndex];
+            
+            // 2. 旋轉手把
+            APP_STATE.isSpinning = true;
+            updateUI(); 
+            playSound(SPIN_SOUND_URL, 0.7);
+            
+            await delay(1000);
+            
+            // 3. 晃動機台
+            APP_STATE.isShaking = true;
+            updateUI();
+
+            APP_STATE.shakeSound = playSound(SHAKE_SOUND_URL, 0.4, true);
+
+            await delay(2000);
+            APP_STATE.isShaking = false;
+            if (APP_STATE.shakeSound) {
+                APP_STATE.shakeSound.pause();
+                APP_STATE.shakeSound.currentTime = 0; 
+            }
+            updateUI();
+
+            APP_STATE.hasCoin = false;
+
+            // 4. 掉落動畫
+            APP_STATE.isDropping = true;
+            updateUI(); 
+            
+            await delay(400); 
+            
+            playSound(DROP_SOUND_URL, 0.8);
+            
+            await delay(200); 
+            
+            // 5. 動畫結束，扭蛋停留在出口
+            APP_STATE.isDropping = false;
+            APP_STATE.isSpinning = false;
+            APP_STATE.prizeReadyToPick = true; 
+            updateUI(); 
+        };
+
+        const handlePickPrize = async () => {
+            if (!APP_STATE.prizeReadyToPick) return;
+
+            playSound(OPEN_SOUND_URL, 0.6);
+
+            APP_STATE.prizeReadyToPick = false;
+            APP_STATE.showModal = true;
+            APP_STATE.modalStep = 'closed'; 
+            updateUI(); 
+
+            // 自動開啟邏輯
+            await delay(300); 
+            APP_STATE.modalStep = 'opening'; 
+            updateUI();
+
+            await delay(500);
+            APP_STATE.modalStep = 'revealed'; 
+            updateUI();
+        };
+
+        const closeModal = () => {
+            const coinButton = document.getElementById('coin-button');
+            
+            if (APP_STATE.currentPrize && APP_STATE.currentPrize.name === PLAY_AGAIN_NAME) {
+                APP_STATE.hasCoin = true; 
+                coinButton.classList.remove('opacity-0');
+                alertMessage("恭喜獲得再來一次的機會！手把已可轉動！", "success");
+            } else if (APP_STATE.currentPrize && APP_STATE.currentPrize.name === NO_PRIZE_NAME) {
+                alertMessage("這次運氣差了一點，下次試試！", "info");
+            } else {
+                 alertMessage("請再次投幣進行下一次抽取！", "info");
+            }
+
+
+            APP_STATE.showModal = false;
+            APP_STATE.modalStep = 'closed';
+            APP_STATE.currentPrize = null;
+            updateUI();
+        };
+
+
+        // =================================================================
+        // 6. 初始化與事件綁定
+        // =================================================================
+
+        const init = () => {
+            generateDecorativeBalls();
+            updateUI();
+
+            document.getElementById('coin-button').addEventListener('click', insertCoin);
+            document.getElementById('spin-handle').addEventListener('click', handleSpin);
+            document.getElementById('ready-capsule').addEventListener('click', handlePickPrize);
+            document.getElementById('close-modal-button').addEventListener('click', closeModal);
+        };
+
+        window.onload = init;
+    </script>
+</body>
+</html>
